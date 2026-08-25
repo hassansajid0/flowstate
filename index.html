@@ -1,0 +1,1390 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <meta name="theme-color" content="#F8F6F1" />
+  <title>Flowstate — Protect what matters</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            navy: '#1A2332',
+            lavender: '#A5B4FC',
+            cream: '#F8F6F1',
+            sage: '#9CA88F',
+            ink: '#2D3748',
+          },
+          fontFamily: { sans: ['Inter', 'system-ui', 'sans-serif'] },
+          boxShadow: {
+            soft: '0 8px 30px rgba(26, 35, 50, 0.06)',
+            card: '0 4px 20px rgba(26, 35, 50, 0.05)',
+            lift: '0 12px 40px rgba(26, 35, 50, 0.1)',
+          },
+          borderRadius: { '4xl': '2rem' },
+        },
+      },
+    };
+  </script>
+  <style>
+    :root {
+      --navy: #1A2332;
+      --lavender: #A5B4FC;
+      --cream: #F8F6F1;
+      --sage: #9CA88F;
+      --ink: #2D3748;
+    }
+
+    * { -webkit-tap-highlight-color: transparent; box-sizing: border-box; }
+    html, body { height: 100%; overscroll-behavior: none; }
+    body {
+      font-family: Inter, system-ui, sans-serif;
+      background: #0f1419;
+      color: var(--ink);
+      margin: 0;
+    }
+
+    /* Desktop phone frame */
+    .app-shell {
+      min-height: 100dvh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 0;
+    }
+    .phone {
+      width: 100%;
+      max-width: 430px;
+      height: 100dvh;
+      max-height: 100dvh;
+      background: var(--cream);
+      position: relative;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+    }
+    @media (min-width: 480px) {
+      .app-shell { padding: 24px; background: linear-gradient(160deg, #1A2332 0%, #2a3548 50%, #1A2332 100%); }
+      .phone {
+        height: min(900px, 92dvh);
+        max-height: 92dvh;
+        border-radius: 40px;
+        box-shadow: 0 40px 80px rgba(0,0,0,0.45), 0 0 0 10px #1a2030, 0 0 0 12px #2d3a4f;
+      }
+    }
+
+    .screen {
+      display: none;
+      flex: 1;
+      flex-direction: column;
+      overflow: hidden;
+      opacity: 0;
+      transform: translateY(8px);
+      transition: opacity 0.35s ease-out, transform 0.35s ease-out;
+    }
+    .screen.active {
+      display: flex;
+      opacity: 1;
+      transform: translateY(0);
+    }
+
+    .scroll-area {
+      flex: 1;
+      overflow-y: auto;
+      overflow-x: hidden;
+      -webkit-overflow-scrolling: touch;
+      padding-bottom: 100px;
+      scrollbar-width: none;
+    }
+    .scroll-area::-webkit-scrollbar { display: none; }
+
+    /* Bottom nav */
+    .tab-bar {
+      position: absolute;
+      bottom: 0; left: 0; right: 0;
+      background: rgba(248, 246, 241, 0.92);
+      backdrop-filter: blur(20px);
+      -webkit-backdrop-filter: blur(20px);
+      border-top: 1px solid rgba(26, 35, 50, 0.06);
+      padding: 8px 12px calc(10px + env(safe-area-inset-bottom));
+      display: flex;
+      justify-content: space-around;
+      z-index: 50;
+    }
+    .tab-btn {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 3px;
+      padding: 6px 4px;
+      border: none;
+      background: none;
+      color: #94a3b8;
+      font-size: 10px;
+      font-weight: 500;
+      cursor: pointer;
+      transition: color 0.25s ease, transform 0.2s ease;
+      font-family: inherit;
+    }
+    .tab-btn svg { width: 24px; height: 24px; transition: transform 0.25s ease; }
+    .tab-btn.active { color: var(--navy); }
+    .tab-btn.active svg { transform: scale(1.08); }
+    .tab-btn:active { transform: scale(0.94); }
+
+    /* Progress ring */
+    .ring-wrap { position: relative; width: 140px; height: 140px; }
+    .ring-wrap svg { transform: rotate(-90deg); }
+    .ring-bg { fill: none; stroke: #e8e4dc; stroke-width: 8; }
+    .ring-fg {
+      fill: none;
+      stroke: var(--lavender);
+      stroke-width: 8;
+      stroke-linecap: round;
+      transition: stroke-dashoffset 0.6s ease-out;
+    }
+    .ring-center {
+      position: absolute; inset: 0;
+      display: flex; flex-direction: column;
+      align-items: center; justify-content: center;
+    }
+
+    /* Timer ring large */
+    .timer-ring { width: 260px; height: 260px; position: relative; margin: 0 auto; }
+    .timer-ring svg { width: 100%; height: 100%; transform: rotate(-90deg); }
+    .timer-ring .t-bg { fill: none; stroke: #e8e4dc; stroke-width: 6; }
+    .timer-ring .t-fg {
+      fill: none; stroke: var(--lavender); stroke-width: 6;
+      stroke-linecap: round; transition: stroke-dashoffset 0.35s linear;
+    }
+    .timer-center {
+      position: absolute; inset: 0;
+      display: flex; flex-direction: column;
+      align-items: center; justify-content: center;
+    }
+
+    /* Habit check animation */
+    .habit-check {
+      width: 32px; height: 32px; border-radius: 50%;
+      border: 2px solid #d4d0c8;
+      display: flex; align-items: center; justify-content: center;
+      transition: all 0.35s cubic-bezier(0.34, 1.56, 0.64, 1);
+      flex-shrink: 0; background: transparent;
+    }
+    .habit-check.done {
+      background: var(--sage);
+      border-color: var(--sage);
+      transform: scale(1.08);
+    }
+    .habit-check svg { opacity: 0; transform: scale(0.4); transition: all 0.3s cubic-bezier(0.34, 1.56, 0.64, 1); }
+    .habit-check.done svg { opacity: 1; transform: scale(1); }
+
+    /* Sheet modal */
+    .sheet-overlay {
+      position: absolute; inset: 0;
+      background: rgba(26, 35, 50, 0.4);
+      z-index: 100;
+      opacity: 0; pointer-events: none;
+      transition: opacity 0.35s ease;
+    }
+    .sheet-overlay.open { opacity: 1; pointer-events: auto; }
+    .sheet {
+      position: absolute; bottom: 0; left: 0; right: 0;
+      background: var(--cream);
+      border-radius: 28px 28px 0 0;
+      padding: 12px 24px calc(28px + env(safe-area-inset-bottom));
+      z-index: 101;
+      transform: translateY(105%);
+      transition: transform 0.4s cubic-bezier(0.32, 0.72, 0, 1);
+      max-height: 88%;
+      overflow-y: auto;
+    }
+    .sheet.open { transform: translateY(0); }
+    .sheet-handle {
+      width: 36px; height: 4px; border-radius: 2px;
+      background: #d4d0c8; margin: 4px auto 20px;
+    }
+
+    /* Onboarding */
+    .onboard {
+      position: absolute; inset: 0; z-index: 200;
+      background: var(--cream);
+      display: flex; flex-direction: column;
+      transition: opacity 0.5s ease, transform 0.5s ease;
+    }
+    .onboard.hidden {
+      opacity: 0; pointer-events: none;
+      transform: translateY(-12px);
+    }
+    .onboard-slide {
+      display: none; flex: 1; flex-direction: column;
+      padding: 48px 28px 24px;
+      animation: fadeIn 0.4s ease;
+    }
+    .onboard-slide.active { display: flex; }
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateX(16px); }
+      to { opacity: 1; transform: translateX(0); }
+    }
+
+    /* Particles for habit check */
+    .particles { position: fixed; pointer-events: none; z-index: 999; }
+    .particle {
+      position: absolute; width: 6px; height: 6px; border-radius: 50%;
+      animation: burst 0.6s ease-out forwards;
+    }
+    @keyframes burst {
+      0% { transform: translate(0,0) scale(1); opacity: 1; }
+      100% { transform: translate(var(--tx), var(--ty)) scale(0); opacity: 0; }
+    }
+
+    /* Buttons */
+    .btn-primary {
+      background: var(--navy); color: white;
+      border: none; border-radius: 999px;
+      padding: 16px 28px; font-weight: 600; font-size: 16px;
+      font-family: inherit; cursor: pointer;
+      transition: transform 0.2s ease, box-shadow 0.2s ease, background 0.2s ease;
+      box-shadow: 0 8px 24px rgba(26, 35, 50, 0.2);
+      width: 100%;
+    }
+    .btn-primary:active { transform: scale(0.97); }
+    .btn-primary:disabled { opacity: 0.5; cursor: not-allowed; }
+    .btn-secondary {
+      background: white; color: var(--navy);
+      border: 1.5px solid rgba(26, 35, 50, 0.1);
+      border-radius: 999px; padding: 14px 24px;
+      font-weight: 600; font-size: 15px; font-family: inherit;
+      cursor: pointer; transition: transform 0.2s ease, background 0.2s ease;
+      width: 100%;
+    }
+    .btn-secondary:active { transform: scale(0.97); background: #f0ede6; }
+    .btn-ghost {
+      background: none; border: none; color: #64748b;
+      font-weight: 500; font-size: 14px; font-family: inherit;
+      cursor: pointer; padding: 8px 12px;
+    }
+
+    .card {
+      background: white;
+      border-radius: 24px;
+      box-shadow: 0 4px 20px rgba(26, 35, 50, 0.05);
+      border: 1px solid rgba(26, 35, 50, 0.04);
+    }
+
+    input, textarea, select {
+      font-family: inherit;
+      width: 100%;
+      border: 1.5px solid rgba(26, 35, 50, 0.1);
+      border-radius: 16px;
+      padding: 14px 16px;
+      font-size: 16px;
+      background: white;
+      color: var(--ink);
+      outline: none;
+      transition: border-color 0.2s ease;
+    }
+    input:focus, textarea:focus, select:focus {
+      border-color: var(--lavender);
+    }
+
+    .session-type {
+      border: 1.5px solid rgba(26, 35, 50, 0.08);
+      border-radius: 20px;
+      padding: 16px;
+      cursor: pointer;
+      transition: all 0.25s ease;
+      background: white;
+      text-align: left;
+      width: 100%;
+      font-family: inherit;
+    }
+    .session-type.selected {
+      border-color: var(--lavender);
+      background: rgba(165, 180, 252, 0.12);
+      box-shadow: 0 0 0 3px rgba(165, 180, 252, 0.2);
+    }
+
+    .priority-item {
+      transition: transform 0.2s ease, opacity 0.3s ease;
+    }
+    .priority-item.done .priority-text {
+      text-decoration: line-through;
+      opacity: 0.45;
+    }
+
+    /* Charts */
+    .bar-chart { display: flex; align-items: flex-end; gap: 8px; height: 120px; }
+    .bar-col { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 6px; height: 100%; justify-content: flex-end; }
+    .bar {
+      width: 100%; border-radius: 8px 8px 4px 4px;
+      background: linear-gradient(180deg, var(--lavender), #c7d2fe);
+      transition: height 0.6s ease-out;
+      min-height: 4px;
+    }
+    .bar.today { background: linear-gradient(180deg, var(--navy), #3d4f6a); }
+
+    .energy-line {
+      width: 100%; height: 80px;
+    }
+
+    /* Hero illustration */
+    .hero-art {
+      height: 140px;
+      border-radius: 24px;
+      background:
+        radial-gradient(ellipse 80% 60% at 70% 40%, rgba(165, 180, 252, 0.35) 0%, transparent 60%),
+        radial-gradient(ellipse 50% 50% at 25% 70%, rgba(156, 168, 143, 0.3) 0%, transparent 55%),
+        linear-gradient(145deg, #e8e4f0 0%, #f0ebe3 40%, #e4ebe6 100%);
+      position: relative;
+      overflow: hidden;
+    }
+    .hero-art .desk {
+      position: absolute; bottom: 18px; left: 50%; transform: translateX(-50%);
+      width: 72%; height: 28px;
+      background: rgba(255,255,255,0.7);
+      border-radius: 4px;
+      box-shadow: 0 4px 16px rgba(26,35,50,0.08);
+    }
+    .hero-art .notebook {
+      position: absolute; bottom: 38px; left: 28%;
+      width: 48px; height: 36px;
+      background: white;
+      border-radius: 3px;
+      box-shadow: 0 2px 8px rgba(26,35,50,0.1);
+      transform: rotate(-6deg);
+    }
+    .hero-art .notebook::after {
+      content: ''; position: absolute; top: 8px; left: 8px; right: 8px;
+      height: 2px; background: #e8e4dc; box-shadow: 0 5px 0 #e8e4dc, 0 10px 0 #e8e4dc;
+    }
+    .hero-art .plant {
+      position: absolute; bottom: 38px; right: 30%;
+      width: 20px; height: 28px;
+    }
+    .hero-art .plant-pot {
+      position: absolute; bottom: 0; left: 2px;
+      width: 16px; height: 12px;
+      background: #c4b5a0; border-radius: 2px 2px 4px 4px;
+    }
+    .hero-art .plant-leaf {
+      position: absolute; bottom: 10px; left: 6px;
+      width: 10px; height: 18px;
+      background: var(--sage); border-radius: 50% 50% 40% 40%;
+    }
+    .hero-art .plant-leaf.l2 {
+      left: 0; bottom: 12px; width: 8px; height: 14px;
+      transform: rotate(-30deg); opacity: 0.85;
+    }
+    .hero-art .sun {
+      position: absolute; top: 20px; right: 28px;
+      width: 36px; height: 36px;
+      background: radial-gradient(circle, #fde68a 0%, rgba(253,230,138,0.3) 50%, transparent 70%);
+      border-radius: 50%;
+    }
+
+    .dot-indicator {
+      width: 6px; height: 6px; border-radius: 50%;
+      background: #d4d0c8; transition: all 0.3s ease;
+    }
+    .dot-indicator.active {
+      width: 18px; border-radius: 3px;
+      background: var(--navy);
+    }
+
+    .insight-card {
+      background: linear-gradient(135deg, rgba(165, 180, 252, 0.15), rgba(156, 168, 143, 0.12));
+      border: 1px solid rgba(165, 180, 252, 0.2);
+    }
+
+    .status-pill {
+      display: inline-flex; align-items: center; gap: 6px;
+      padding: 6px 12px; border-radius: 999px;
+      font-size: 12px; font-weight: 500;
+      background: rgba(156, 168, 143, 0.2);
+      color: #5a6b4e;
+    }
+    .status-pill .dot {
+      width: 6px; height: 6px; border-radius: 50%;
+      background: var(--sage);
+    }
+
+    .fab {
+      position: absolute;
+      bottom: 88px; right: 20px;
+      width: 52px; height: 52px;
+      border-radius: 50%;
+      background: var(--navy);
+      color: white;
+      border: none;
+      box-shadow: 0 8px 28px rgba(26, 35, 50, 0.28);
+      display: flex; align-items: center; justify-content: center;
+      cursor: pointer; z-index: 40;
+      transition: transform 0.25s cubic-bezier(0.34, 1.56, 0.64, 1);
+    }
+    .fab:active { transform: scale(0.9); }
+    .fab.hidden { display: none; }
+
+    .empty-hint { color: #94a3b8; font-size: 14px; text-align: center; padding: 24px; }
+
+    .session-history-item {
+      display: flex; align-items: center; gap: 12px;
+      padding: 12px 0;
+      border-bottom: 1px solid rgba(26, 35, 50, 0.05);
+    }
+    .session-history-item:last-child { border-bottom: none; }
+
+    .icon-circle {
+      width: 40px; height: 40px; border-radius: 12px;
+      display: flex; align-items: center; justify-content: center;
+      flex-shrink: 0;
+    }
+  </style>
+</head>
+<body>
+  <div class="app-shell">
+    <div class="phone" id="app">
+
+      <!-- ========== ONBOARDING ========== -->
+      <div class="onboard" id="onboarding">
+        <div class="onboard-slide active" data-slide="0">
+          <div class="flex-1 flex flex-col justify-center">
+            <div class="w-20 h-20 rounded-3xl bg-navy flex items-center justify-center mb-8 mx-auto shadow-lift">
+              <svg width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="#A5B4FC" stroke-width="1.8">
+                <circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2" stroke-linecap="round"/>
+              </svg>
+            </div>
+            <h1 class="text-3xl font-semibold text-navy text-center leading-tight mb-3">Welcome to<br/>Flowstate</h1>
+            <p class="text-center text-slate-500 text-base leading-relaxed px-2">Protect what matters. A calm space for focus, gentle habits, and clear energy — without the guilt.</p>
+          </div>
+          <div class="flex justify-center gap-2 mb-8">
+            <div class="dot-indicator active"></div>
+            <div class="dot-indicator"></div>
+            <div class="dot-indicator"></div>
+            <div class="dot-indicator"></div>
+          </div>
+          <button class="btn-primary" onclick="nextOnboard()">Continue</button>
+          <button class="btn-ghost mt-3 w-full" onclick="skipOnboard()">Skip</button>
+        </div>
+
+        <div class="onboard-slide" data-slide="1">
+          <div class="flex-1 flex flex-col justify-center">
+            <div class="w-16 h-16 rounded-2xl bg-lavender/30 flex items-center justify-center mb-6 mx-auto">
+              <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="#1A2332" stroke-width="1.8"><circle cx="12" cy="12" r="9"/><path d="M12 8v4l2.5 1.5" stroke-linecap="round"/></svg>
+            </div>
+            <h2 class="text-2xl font-semibold text-navy text-center mb-3">Protect your focus</h2>
+            <p class="text-center text-slate-500 leading-relaxed">Deep work, creative flow, or gentle focus — sessions designed to feel spacious, not stressful.</p>
+          </div>
+          <div class="flex justify-center gap-2 mb-8">
+            <div class="dot-indicator"></div>
+            <div class="dot-indicator active"></div>
+            <div class="dot-indicator"></div>
+            <div class="dot-indicator"></div>
+          </div>
+          <button class="btn-primary" onclick="nextOnboard()">Continue</button>
+          <button class="btn-ghost mt-3 w-full" onclick="skipOnboard()">Skip</button>
+        </div>
+
+        <div class="onboard-slide" data-slide="2">
+          <div class="flex-1 flex flex-col justify-center">
+            <div class="w-16 h-16 rounded-2xl bg-sage/30 flex items-center justify-center mb-6 mx-auto">
+              <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="#1A2332" stroke-width="1.8"><path d="M9 12l2 2 4-4" stroke-linecap="round" stroke-linejoin="round"/><circle cx="12" cy="12" r="9"/></svg>
+            </div>
+            <h2 class="text-2xl font-semibold text-navy text-center mb-3">Gentle habits</h2>
+            <p class="text-center text-slate-500 leading-relaxed">Build sustainable routines without streak guilt or dark patterns. Check in when you're ready.</p>
+          </div>
+          <div class="flex justify-center gap-2 mb-8">
+            <div class="dot-indicator"></div>
+            <div class="dot-indicator"></div>
+            <div class="dot-indicator active"></div>
+            <div class="dot-indicator"></div>
+          </div>
+          <button class="btn-primary" onclick="nextOnboard()">Continue</button>
+          <button class="btn-ghost mt-3 w-full" onclick="skipOnboard()">Skip</button>
+        </div>
+
+        <div class="onboard-slide" data-slide="3">
+          <div class="flex-1 flex flex-col justify-center">
+            <label class="text-sm font-medium text-slate-500 mb-2 block text-center">What should we call you?</label>
+            <input type="text" id="nameInput" placeholder="Your name" maxlength="24" class="text-center text-lg mb-6" value="Aisha" />
+            <p class="text-center text-slate-400 text-sm">You can change this anytime in Settings.</p>
+          </div>
+          <div class="flex justify-center gap-2 mb-8">
+            <div class="dot-indicator"></div>
+            <div class="dot-indicator"></div>
+            <div class="dot-indicator"></div>
+            <div class="dot-indicator active"></div>
+          </div>
+          <button class="btn-primary" onclick="finishOnboard()">Enter Flowstate</button>
+        </div>
+      </div>
+
+      <!-- ========== MAIN APP ========== -->
+      <div id="mainApp" class="flex flex-col h-full" style="display:none;">
+
+        <!-- HOME -->
+        <div class="screen active" id="screen-home">
+          <div class="scroll-area px-5 pt-6">
+            <div class="flex items-start justify-between mb-5">
+              <div>
+                <p class="text-sm text-slate-400 font-medium" id="dateLabel">Today</p>
+                <h1 class="text-2xl font-semibold text-navy mt-0.5" id="greeting">Good morning, Aisha</h1>
+              </div>
+              <button onclick="openSettings()" class="w-10 h-10 rounded-full bg-white shadow-card flex items-center justify-center border border-black/[0.04]" aria-label="Settings">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#2D3748" stroke-width="1.6"><circle cx="12" cy="12" r="3"/><path d="M12 2v2m0 16v2M4.93 4.93l1.41 1.41m11.32 11.32l1.41 1.41M2 12h2m16 0h2M4.93 19.07l1.41-1.41M18.36 5.64l1.41-1.41" stroke-linecap="round"/></svg>
+              </button>
+            </div>
+
+            <div class="hero-art mb-5">
+              <div class="sun"></div>
+              <div class="desk"></div>
+              <div class="notebook"></div>
+              <div class="plant"><div class="plant-leaf l2"></div><div class="plant-leaf"></div><div class="plant-pot"></div></div>
+            </div>
+
+            <div class="card p-5 mb-5 flex items-center gap-5">
+              <div class="ring-wrap">
+                <svg width="140" height="140" viewBox="0 0 140 140">
+                  <circle class="ring-bg" cx="70" cy="70" r="58"/>
+                  <circle class="ring-fg" id="energyRing" cx="70" cy="70" r="58"
+                    stroke-dasharray="364.4" stroke-dashoffset="364.4"/>
+                </svg>
+                <div class="ring-center">
+                  <span class="text-3xl font-semibold text-navy" id="energyScore">72</span>
+                  <span class="text-xs text-slate-400 font-medium mt-0.5">Energy</span>
+                </div>
+              </div>
+              <div class="flex-1">
+                <span class="status-pill mb-2"><span class="dot"></span> Steady flow</span>
+                <p class="text-sm text-slate-500 leading-relaxed mt-2" id="energyNote">Your focus is clear this morning. Protect it with one deep session.</p>
+              </div>
+            </div>
+
+            <div class="flex items-center justify-between mb-3">
+              <h2 class="text-base font-semibold text-navy">Today's priorities</h2>
+              <button class="text-sm font-medium text-lavender hover:opacity-80" style="color:#7c8fd4" onclick="openPriorityModal()">Edit</button>
+            </div>
+            <div class="card divide-y divide-black/[0.04] mb-5" id="prioritiesList"></div>
+
+            <button class="btn-primary flex items-center justify-center gap-2 mb-2" onclick="quickStartFocus()">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="5 3 19 12 5 21 5 3" fill="currentColor" stroke="none"/></svg>
+              Start 25-min Focus
+            </button>
+            <p class="text-center text-xs text-slate-400 mb-4">Deep Work · Quiet mode</p>
+          </div>
+        </div>
+
+        <!-- FOCUS -->
+        <div class="screen" id="screen-focus">
+          <div class="scroll-area px-5 pt-6">
+            <div class="flex items-center justify-between mb-6">
+              <h1 class="text-2xl font-semibold text-navy">Focus</h1>
+              <span class="status-pill" id="focusStatusPill"><span class="dot"></span> Ready</span>
+            </div>
+
+            <!-- Idle / setup -->
+            <div id="focusSetup">
+              <div class="timer-ring mb-6">
+                <svg viewBox="0 0 260 260">
+                  <circle class="t-bg" cx="130" cy="130" r="116"/>
+                  <circle class="t-fg" id="timerRingSetup" cx="130" cy="130" r="116"
+                    stroke-dasharray="728.8" stroke-dashoffset="0"/>
+                </svg>
+                <div class="timer-center">
+                  <span class="text-5xl font-semibold text-navy tracking-tight" id="setupTime">25:00</span>
+                  <span class="text-sm text-slate-400 mt-1" id="setupLabel">Deep Work</span>
+                </div>
+              </div>
+
+              <div class="space-y-3 mb-6" id="sessionTypes">
+                <button class="session-type selected" data-type="deep" data-mins="25" onclick="selectSession(this)">
+                  <div class="flex items-center gap-3">
+                    <div class="icon-circle bg-lavender/25">
+                      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#1A2332" stroke-width="1.8"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2" stroke-linecap="round"/></svg>
+                    </div>
+                    <div>
+                      <p class="font-semibold text-navy text-sm">Deep Work</p>
+                      <p class="text-xs text-slate-400">25 minutes · Single focus</p>
+                    </div>
+                  </div>
+                </button>
+                <button class="session-type" data-type="creative" data-mins="40" onclick="selectSession(this)">
+                  <div class="flex items-center gap-3">
+                    <div class="icon-circle bg-sage/25">
+                      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#1A2332" stroke-width="1.8"><path d="M12 3c-1.5 3-4 5-7 6 3 1 5.5 3 7 6 1.5-3 4-5 7-6-3-1-5.5-3-7-6z" stroke-linejoin="round"/></svg>
+                    </div>
+                    <div>
+                      <p class="font-semibold text-navy text-sm">Creative Flow</p>
+                      <p class="text-xs text-slate-400">40 minutes · Open exploration</p>
+                    </div>
+                  </div>
+                </button>
+                <button class="session-type" data-type="gentle" data-mins="15" onclick="selectSession(this)">
+                  <div class="flex items-center gap-3">
+                    <div class="icon-circle" style="background:rgba(248,246,241,1); border:1px solid #e8e4dc">
+                      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#1A2332" stroke-width="1.8"><path d="M4 14c2-2 4-3 8-3s6 1 8 3" stroke-linecap="round"/><path d="M4 10c2-2 4-3 8-3s6 1 8 3" stroke-linecap="round" opacity="0.5"/></svg>
+                    </div>
+                    <div>
+                      <p class="font-semibold text-navy text-sm">Gentle Focus</p>
+                      <p class="text-xs text-slate-400">15 minutes · Soft start</p>
+                    </div>
+                  </div>
+                </button>
+              </div>
+
+              <button class="btn-primary mb-8" onclick="startTimer()">Begin session</button>
+            </div>
+
+            <!-- Active timer -->
+            <div id="focusActive" class="hidden">
+              <div class="timer-ring mb-8">
+                <svg viewBox="0 0 260 260">
+                  <circle class="t-bg" cx="130" cy="130" r="116"/>
+                  <circle class="t-fg" id="timerRing" cx="130" cy="130" r="116"
+                    stroke-dasharray="728.8" stroke-dashoffset="0"/>
+                </svg>
+                <div class="timer-center">
+                  <span class="text-5xl font-semibold text-navy tracking-tight tabular-nums" id="timerDisplay">25:00</span>
+                  <span class="text-sm text-slate-400 mt-1" id="timerTypeLabel">Deep Work</span>
+                </div>
+              </div>
+              <p class="text-center text-slate-500 text-sm mb-8 px-4 leading-relaxed" id="focusEncourage">Breathe. One thing at a time.</p>
+              <div class="flex gap-3 mb-8">
+                <button class="btn-secondary flex-1" id="pauseBtn" onclick="togglePause()">Pause</button>
+                <button class="btn-secondary flex-1" style="color:#b45353; border-color:rgba(180,83,83,0.2)" onclick="endSessionEarly()">End early</button>
+              </div>
+            </div>
+
+            <!-- History -->
+            <h2 class="text-base font-semibold text-navy mb-3">Recent sessions</h2>
+            <div class="card px-4 py-2 mb-4" id="sessionHistory"></div>
+          </div>
+        </div>
+
+        <!-- HABITS -->
+        <div class="screen" id="screen-habits">
+          <div class="scroll-area px-5 pt-6">
+            <div class="flex items-center justify-between mb-2">
+              <h1 class="text-2xl font-semibold text-navy">Habits</h1>
+              <span class="text-sm text-slate-400" id="habitsDoneLabel">0 of 0 today</span>
+            </div>
+            <p class="text-sm text-slate-500 mb-6 leading-relaxed">Gentle check-ins. No streaks to break — just presence.</p>
+
+            <div class="space-y-3 mb-6" id="habitsList"></div>
+
+            <button class="btn-secondary flex items-center justify-center gap-2" onclick="openHabitModal()">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 5v14M5 12h14" stroke-linecap="round"/></svg>
+              Add habit
+            </button>
+          </div>
+          <button class="fab" id="habitFab" onclick="openHabitModal()" aria-label="Add habit">
+            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 5v14M5 12h14" stroke-linecap="round"/></svg>
+          </button>
+        </div>
+
+        <!-- INSIGHTS -->
+        <div class="screen" id="screen-insights">
+          <div class="scroll-area px-5 pt-6">
+            <h1 class="text-2xl font-semibold text-navy mb-1">Insights</h1>
+            <p class="text-sm text-slate-500 mb-6">A quiet look at your week</p>
+
+            <div class="card insight-card p-5 mb-5">
+              <p class="text-sm font-medium text-navy leading-relaxed" id="insightText">You protected your mornings well this week. Keep that gentle pace.</p>
+            </div>
+
+            <div class="card p-5 mb-5">
+              <div class="flex items-center justify-between mb-4">
+                <h2 class="text-sm font-semibold text-navy">Focus time</h2>
+                <span class="text-xs text-slate-400" id="focusTotalLabel">0h this week</span>
+              </div>
+              <div class="bar-chart" id="focusChart"></div>
+              <div class="flex justify-between mt-2 px-0.5">
+                <span class="text-[10px] text-slate-400">Mon</span>
+                <span class="text-[10px] text-slate-400">Tue</span>
+                <span class="text-[10px] text-slate-400">Wed</span>
+                <span class="text-[10px] text-slate-400">Thu</span>
+                <span class="text-[10px] text-slate-400">Fri</span>
+                <span class="text-[10px] text-slate-400">Sat</span>
+                <span class="text-[10px] text-slate-400">Sun</span>
+              </div>
+            </div>
+
+            <div class="card p-5 mb-5">
+              <div class="flex items-center justify-between mb-3">
+                <h2 class="text-sm font-semibold text-navy">Energy trend</h2>
+                <span class="text-xs text-slate-400">This week</span>
+              </div>
+              <svg class="energy-line" viewBox="0 0 300 80" preserveAspectRatio="none" id="energyChart">
+                <defs>
+                  <linearGradient id="energyGrad" x1="0" y1="0" x2="0" y2="1">
+                    <stop offset="0%" stop-color="#A5B4FC" stop-opacity="0.35"/>
+                    <stop offset="100%" stop-color="#A5B4FC" stop-opacity="0"/>
+                  </linearGradient>
+                </defs>
+                <path id="energyArea" fill="url(#energyGrad)" d=""/>
+                <path id="energyPath" fill="none" stroke="#A5B4FC" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" d=""/>
+              </svg>
+            </div>
+
+            <div class="card p-5 mb-5">
+              <h2 class="text-sm font-semibold text-navy mb-4">Habit consistency</h2>
+              <div id="habitConsistency" class="space-y-4"></div>
+            </div>
+
+            <div class="grid grid-cols-2 gap-3 mb-4">
+              <div class="card p-4 text-center">
+                <p class="text-2xl font-semibold text-navy" id="statSessions">0</p>
+                <p class="text-xs text-slate-400 mt-1">Sessions</p>
+              </div>
+              <div class="card p-4 text-center">
+                <p class="text-2xl font-semibold text-navy" id="statMinutes">0</p>
+                <p class="text-xs text-slate-400 mt-1">Focus minutes</p>
+              </div>
+              <div class="card p-4 text-center">
+                <p class="text-2xl font-semibold text-navy" id="statHabits">0%</p>
+                <p class="text-xs text-slate-400 mt-1">Habits today</p>
+              </div>
+              <div class="card p-4 text-center">
+                <p class="text-2xl font-semibold text-navy" id="statEnergy">—</p>
+                <p class="text-xs text-slate-400 mt-1">Avg energy</p>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- TAB BAR -->
+        <nav class="tab-bar" role="tablist">
+          <button class="tab-btn active" data-tab="home" onclick="switchTab('home')" role="tab">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M4 10.5L12 4l8 6.5V20a1 1 0 01-1 1h-5v-6H10v6H5a1 1 0 01-1-1v-9.5z" stroke-linejoin="round"/></svg>
+            Home
+          </button>
+          <button class="tab-btn" data-tab="focus" onclick="switchTab('focus')" role="tab">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2" stroke-linecap="round"/></svg>
+            Focus
+          </button>
+          <button class="tab-btn" data-tab="habits" onclick="switchTab('habits')" role="tab">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M9 12l2 2 4-4" stroke-linecap="round" stroke-linejoin="round"/><circle cx="12" cy="12" r="9"/></svg>
+            Habits
+          </button>
+          <button class="tab-btn" data-tab="insights" onclick="switchTab('insights')" role="tab">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M4 19V5m0 14h16M8 15v4m4-8v8m4-12v12" stroke-linecap="round"/></svg>
+            Insights
+          </button>
+        </nav>
+      </div>
+
+      <!-- ========== SHEETS ========== -->
+      <div class="sheet-overlay" id="sheetOverlay" onclick="closeSheets()"></div>
+
+      <!-- Settings -->
+      <div class="sheet" id="settingsSheet">
+        <div class="sheet-handle"></div>
+        <h2 class="text-xl font-semibold text-navy mb-6">Settings</h2>
+        <label class="text-sm font-medium text-slate-500 mb-2 block">Your name</label>
+        <input type="text" id="settingsName" class="mb-5" maxlength="24" />
+        <label class="text-sm font-medium text-slate-500 mb-2 block">Energy level right now</label>
+        <div class="flex items-center gap-3 mb-6">
+          <input type="range" id="energySlider" min="10" max="100" value="72" class="flex-1 accent-[#A5B4FC]" style="padding:0; border:none;" />
+          <span class="text-sm font-semibold text-navy w-8" id="energySliderVal">72</span>
+        </div>
+        <button class="btn-primary mb-3" onclick="saveSettings()">Save</button>
+        <button class="btn-ghost w-full text-center" onclick="resetData()">Reset all data</button>
+      </div>
+
+      <!-- Priority modal -->
+      <div class="sheet" id="prioritySheet">
+        <div class="sheet-handle"></div>
+        <h2 class="text-xl font-semibold text-navy mb-2">Today's priorities</h2>
+        <p class="text-sm text-slate-500 mb-5">Up to three things that matter today.</p>
+        <div class="space-y-3 mb-6">
+          <input type="text" id="p1" placeholder="Priority 1" maxlength="60" />
+          <input type="text" id="p2" placeholder="Priority 2" maxlength="60" />
+          <input type="text" id="p3" placeholder="Priority 3" maxlength="60" />
+        </div>
+        <button class="btn-primary" onclick="savePriorities()">Save priorities</button>
+      </div>
+
+      <!-- Habit modal -->
+      <div class="sheet" id="habitSheet">
+        <div class="sheet-handle"></div>
+        <h2 class="text-xl font-semibold text-navy mb-5">New habit</h2>
+        <label class="text-sm font-medium text-slate-500 mb-2 block">Name</label>
+        <input type="text" id="habitName" placeholder="e.g. Morning pages" class="mb-4" maxlength="40" />
+        <label class="text-sm font-medium text-slate-500 mb-2 block">Icon</label>
+        <div class="flex gap-2 mb-6 flex-wrap" id="iconPicker"></div>
+        <button class="btn-primary" onclick="addHabit()">Add habit</button>
+      </div>
+
+      <!-- Session complete -->
+      <div class="sheet" id="completeSheet">
+        <div class="sheet-handle"></div>
+        <div class="text-center py-4">
+          <div class="w-16 h-16 rounded-full bg-sage/25 flex items-center justify-center mx-auto mb-4">
+            <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="#9CA88F" stroke-width="2"><path d="M5 13l4 4L19 7" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          </div>
+          <h2 class="text-xl font-semibold text-navy mb-2">Session complete</h2>
+          <p class="text-slate-500 text-sm mb-1" id="completeMsg">You protected 25 minutes of focus.</p>
+          <p class="text-slate-400 text-xs mb-6">Well done. Take a breath.</p>
+          <button class="btn-primary" onclick="closeSheets(); switchTab('home');">Back to today</button>
+        </div>
+      </div>
+
+    </div>
+  </div>
+
+  <script>
+    // ========== STATE ==========
+    const STORAGE_KEY = 'flowstate_v1';
+    const CIRC = 2 * Math.PI * 58;
+    const TIMER_CIRC = 2 * Math.PI * 116;
+
+    const HABIT_ICONS = [
+      { id: 'pages', svg: '<path d="M6 4h9a2 2 0 012 2v14l-3-2-3 2-3-2-3 2V6a2 2 0 012-2z" stroke-linejoin="round"/>' },
+      { id: 'walk', svg: '<circle cx="12" cy="5" r="2"/><path d="M10 22l2-7 2 3 3 4M8 12l4-2 2 3" stroke-linecap="round" stroke-linejoin="round"/>' },
+      { id: 'phone', svg: '<rect x="7" y="3" width="10" height="18" rx="2"/><path d="M10 18h4" stroke-linecap="round"/>' },
+      { id: 'water', svg: '<path d="M12 3c-3 5-6 8-6 11a6 6 0 0012 0c0-3-3-6-6-11z" stroke-linejoin="round"/>' },
+      { id: 'meditate', svg: '<path d="M12 4v4m0 0c-2 0-4 1.5-4 4v2h8v-2c0-2.5-2-4-4-4zm-5 14h10" stroke-linecap="round"/>' },
+      { id: 'read', svg: '<path d="M4 5h7v14H4zM13 5h7v14h-7z" stroke-linejoin="round"/><path d="M11 5v14M13 5v14" stroke-linecap="round"/>' },
+    ];
+
+    const DEFAULT_HABITS = [
+      { id: 'h1', name: 'Morning pages', icon: 'pages', done: false },
+      { id: 'h2', name: 'Walk outside', icon: 'walk', done: false },
+      { id: 'h3', name: 'No phone after 9pm', icon: 'phone', done: false },
+    ];
+
+    const DEFAULT_PRIORITIES = [
+      { text: 'Ship portfolio project', done: false },
+      { text: 'Deep work before noon', done: false },
+      { text: 'Evening wind-down walk', done: false },
+    ];
+
+    // Sample weekly focus minutes (Mon–Sun) for charts when history is thin
+    const SAMPLE_WEEK = [45, 70, 30, 90, 55, 20, 40];
+
+    let state = loadState();
+    let onboardStep = 0;
+    let selectedSession = { type: 'deep', mins: 25, label: 'Deep Work' };
+    let timer = { total: 0, remaining: 0, running: false, paused: false, interval: null, typeLabel: '' };
+    let selectedIcon = 'pages';
+
+    function loadState() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (raw) return JSON.parse(raw);
+      } catch (_) {}
+      return {
+        name: 'Aisha',
+        onboarded: false,
+        energy: 72,
+        priorities: JSON.parse(JSON.stringify(DEFAULT_PRIORITIES)),
+        habits: JSON.parse(JSON.stringify(DEFAULT_HABITS)),
+        sessions: [],
+        focusWeek: [...SAMPLE_WEEK],
+        energyWeek: [65, 70, 58, 75, 72, 68, 72],
+      };
+    }
+
+    function save() {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+    }
+
+    // ========== INIT ==========
+    function init() {
+      if (state.onboarded) {
+        document.getElementById('onboarding').classList.add('hidden');
+        document.getElementById('mainApp').style.display = 'flex';
+      }
+      updateGreeting();
+      updateDate();
+      updateEnergyUI();
+      renderPriorities();
+      renderHabits();
+      renderSessionHistory();
+      renderInsights();
+      buildIconPicker();
+      document.getElementById('energySlider').addEventListener('input', (e) => {
+        document.getElementById('energySliderVal').textContent = e.target.value;
+      });
+    }
+
+    // ========== ONBOARDING ==========
+    function nextOnboard() {
+      const slides = document.querySelectorAll('.onboard-slide');
+      slides[onboardStep].classList.remove('active');
+      onboardStep++;
+      if (onboardStep < slides.length) {
+        slides[onboardStep].classList.add('active');
+      }
+    }
+
+    function skipOnboard() {
+      finishOnboard();
+    }
+
+    function finishOnboard() {
+      const name = (document.getElementById('nameInput').value || 'Friend').trim();
+      state.name = name;
+      state.onboarded = true;
+      save();
+      document.getElementById('onboarding').classList.add('hidden');
+      document.getElementById('mainApp').style.display = 'flex';
+      updateGreeting();
+    }
+
+    // ========== GREETING / DATE ==========
+    function updateGreeting() {
+      const h = new Date().getHours();
+      let part = 'Good evening';
+      if (h < 12) part = 'Good morning';
+      else if (h < 17) part = 'Good afternoon';
+      document.getElementById('greeting').textContent = `${part}, ${state.name}`;
+    }
+
+    function updateDate() {
+      const opts = { weekday: 'long', month: 'long', day: 'numeric' };
+      document.getElementById('dateLabel').textContent = new Date().toLocaleDateString('en-US', opts);
+    }
+
+    // ========== ENERGY ==========
+    function updateEnergyUI() {
+      const e = state.energy;
+      const ring = document.getElementById('energyRing');
+      ring.style.strokeDasharray = CIRC;
+      ring.style.strokeDashoffset = CIRC * (1 - e / 100);
+      document.getElementById('energyScore').textContent = e;
+
+      let note = 'Your focus is clear this morning. Protect it with one deep session.';
+      if (e < 40) note = 'Energy is low — a Gentle Focus session may feel kinder today.';
+      else if (e < 60) note = 'Steady enough. One protected block can lift the day.';
+      else if (e >= 85) note = 'Strong energy. This is a good window for Deep Work.';
+      document.getElementById('energyNote').textContent = note;
+    }
+
+    // ========== TABS ==========
+    function switchTab(tab) {
+      document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+      document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+      const screen = document.getElementById('screen-' + tab);
+      // Force reflow for animation
+      void screen.offsetWidth;
+      screen.classList.add('active');
+      document.querySelector(`.tab-btn[data-tab="${tab}"]`).classList.add('active');
+
+      const fab = document.getElementById('habitFab');
+      fab.classList.toggle('hidden', tab !== 'habits');
+
+      if (tab === 'insights') renderInsights();
+      if (tab === 'habits') renderHabits();
+      if (tab === 'focus') renderSessionHistory();
+    }
+
+    // ========== PRIORITIES ==========
+    function renderPriorities() {
+      const el = document.getElementById('prioritiesList');
+      const items = state.priorities.filter(p => p.text.trim());
+      if (!items.length) {
+        el.innerHTML = '<p class="empty-hint py-6">No priorities yet. Tap Edit to add three.</p>';
+        return;
+      }
+      el.innerHTML = items.map((p, i) => `
+        <div class="priority-item flex items-center gap-3 px-4 py-3.5 ${p.done ? 'done' : ''}" data-i="${i}">
+          <button class="habit-check ${p.done ? 'done' : ''}" onclick="togglePriority(${i})" aria-label="Toggle">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="3"><path d="M5 13l4 4L19 7" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          </button>
+          <span class="priority-text text-sm text-ink flex-1">${escapeHtml(p.text)}</span>
+        </div>
+      `).join('');
+    }
+
+    function togglePriority(i) {
+      state.priorities[i].done = !state.priorities[i].done;
+      save();
+      renderPriorities();
+      if (state.priorities[i].done) burst(event);
+    }
+
+    function openPriorityModal() {
+      document.getElementById('p1').value = state.priorities[0]?.text || '';
+      document.getElementById('p2').value = state.priorities[1]?.text || '';
+      document.getElementById('p3').value = state.priorities[2]?.text || '';
+      openSheet('prioritySheet');
+    }
+
+    function savePriorities() {
+      state.priorities = [0, 1, 2].map(i => ({
+        text: document.getElementById('p' + (i + 1)).value.trim(),
+        done: state.priorities[i]?.done || false,
+      }));
+      save();
+      renderPriorities();
+      closeSheets();
+    }
+
+    // ========== FOCUS TIMER ==========
+    function selectSession(btn) {
+      document.querySelectorAll('.session-type').forEach(b => b.classList.remove('selected'));
+      btn.classList.add('selected');
+      const mins = +btn.dataset.mins;
+      const type = btn.dataset.type;
+      const labels = { deep: 'Deep Work', creative: 'Creative Flow', gentle: 'Gentle Focus' };
+      selectedSession = { type, mins, label: labels[type] };
+      document.getElementById('setupTime').textContent = formatTime(mins * 60);
+      document.getElementById('setupLabel').textContent = labels[type];
+    }
+
+    function quickStartFocus() {
+      selectedSession = { type: 'deep', mins: 25, label: 'Deep Work' };
+      switchTab('focus');
+      // sync UI
+      document.querySelectorAll('.session-type').forEach(b => {
+        b.classList.toggle('selected', b.dataset.type === 'deep');
+      });
+      document.getElementById('setupTime').textContent = '25:00';
+      document.getElementById('setupLabel').textContent = 'Deep Work';
+      setTimeout(() => startTimer(), 200);
+    }
+
+    function startTimer() {
+      timer.total = selectedSession.mins * 60;
+      timer.remaining = timer.total;
+      timer.running = true;
+      timer.paused = false;
+      timer.typeLabel = selectedSession.label;
+
+      document.getElementById('focusSetup').classList.add('hidden');
+      document.getElementById('focusActive').classList.remove('hidden');
+      document.getElementById('timerTypeLabel').textContent = selectedSession.label;
+      document.getElementById('timerDisplay').textContent = formatTime(timer.remaining);
+      document.getElementById('pauseBtn').textContent = 'Pause';
+      document.getElementById('focusStatusPill').innerHTML = '<span class="dot"></span> In session';
+      updateTimerRing();
+      setEncourage();
+
+      clearInterval(timer.interval);
+      timer.interval = setInterval(tick, 1000);
+    }
+
+    function tick() {
+      if (timer.paused) return;
+      timer.remaining--;
+      document.getElementById('timerDisplay').textContent = formatTime(Math.max(0, timer.remaining));
+      updateTimerRing();
+      if (timer.remaining <= 0) completeSession(false);
+    }
+
+    function updateTimerRing() {
+      const ring = document.getElementById('timerRing');
+      const progress = timer.total ? (timer.total - timer.remaining) / timer.total : 0;
+      ring.style.strokeDasharray = TIMER_CIRC;
+      ring.style.strokeDashoffset = TIMER_CIRC * (1 - (1 - progress));
+      // show remaining as filled portion of calm ring
+      ring.style.strokeDashoffset = TIMER_CIRC * (timer.remaining / timer.total);
+    }
+
+    function togglePause() {
+      timer.paused = !timer.paused;
+      document.getElementById('pauseBtn').textContent = timer.paused ? 'Resume' : 'Pause';
+      document.getElementById('focusStatusPill').innerHTML = timer.paused
+        ? '<span class="dot" style="background:#d4a574"></span> Paused'
+        : '<span class="dot"></span> In session';
+    }
+
+    function endSessionEarly() {
+      if (!confirm('End this session early? Your progress will still be saved.')) return;
+      completeSession(true);
+    }
+
+    function completeSession(early) {
+      clearInterval(timer.interval);
+      timer.running = false;
+      const elapsed = timer.total - Math.max(0, timer.remaining);
+      const mins = Math.max(1, Math.round(elapsed / 60));
+
+      state.sessions.unshift({
+        id: Date.now(),
+        type: timer.typeLabel,
+        mins,
+        early,
+        at: new Date().toISOString(),
+      });
+      // update today in week chart
+      const day = (new Date().getDay() + 6) % 7; // Mon=0
+      state.focusWeek[day] = (state.focusWeek[day] || 0) + mins;
+      // slight energy bump
+      state.energy = Math.min(100, state.energy + (early ? 2 : 5));
+      save();
+
+      document.getElementById('focusSetup').classList.remove('hidden');
+      document.getElementById('focusActive').classList.add('hidden');
+      document.getElementById('focusStatusPill').innerHTML = '<span class="dot"></span> Ready';
+      document.getElementById('completeMsg').textContent = early
+        ? `You protected ${mins} minute${mins === 1 ? '' : 's'} — every bit counts.`
+        : `You protected ${mins} minutes of focus.`;
+      updateEnergyUI();
+      renderSessionHistory();
+      openSheet('completeSheet');
+    }
+
+    function setEncourage() {
+      const lines = [
+        'Breathe. One thing at a time.',
+        'You are exactly where you need to be.',
+        'Protect this quiet window.',
+        'Deep work loves soft edges.',
+        'Stay with the work, gently.',
+      ];
+      document.getElementById('focusEncourage').textContent = lines[Math.floor(Math.random() * lines.length)];
+    }
+
+    function formatTime(sec) {
+      const m = Math.floor(sec / 60);
+      const s = sec % 60;
+      return `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
+    }
+
+    function renderSessionHistory() {
+      const el = document.getElementById('sessionHistory');
+      if (!state.sessions.length) {
+        el.innerHTML = '<p class="empty-hint py-5">No sessions yet. Begin when you are ready.</p>';
+        return;
+      }
+      el.innerHTML = state.sessions.slice(0, 8).map(s => {
+        const d = new Date(s.at);
+        const time = d.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' });
+        const day = d.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+        return `
+          <div class="session-history-item">
+            <div class="icon-circle bg-lavender/20">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#1A2332" stroke-width="1.8"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2" stroke-linecap="round"/></svg>
+            </div>
+            <div class="flex-1 min-w-0">
+              <p class="text-sm font-medium text-navy truncate">${escapeHtml(s.type)}${s.early ? ' · early' : ''}</p>
+              <p class="text-xs text-slate-400">${day} · ${time}</p>
+            </div>
+            <span class="text-sm font-semibold text-navy">${s.mins}m</span>
+          </div>
+        `;
+      }).join('');
+    }
+
+    // ========== HABITS ==========
+    function iconSvg(id, size = 18) {
+      const icon = HABIT_ICONS.find(i => i.id === id) || HABIT_ICONS[0];
+      return `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="#1A2332" stroke-width="1.7">${icon.svg}</svg>`;
+    }
+
+    function renderHabits() {
+      const el = document.getElementById('habitsList');
+      const done = state.habits.filter(h => h.done).length;
+      document.getElementById('habitsDoneLabel').textContent = `${done} of ${state.habits.length} today`;
+
+      if (!state.habits.length) {
+        el.innerHTML = '<p class="empty-hint">No habits yet. Add one that feels kind.</p>';
+        return;
+      }
+
+      el.innerHTML = state.habits.map((h, i) => `
+        <div class="card flex items-center gap-3 p-4">
+          <div class="icon-circle ${h.done ? 'bg-sage/25' : 'bg-white border border-black/[0.06]'}">
+            ${iconSvg(h.icon)}
+          </div>
+          <span class="flex-1 text-sm font-medium text-navy ${h.done ? 'opacity-50 line-through' : ''}">${escapeHtml(h.name)}</span>
+          <button class="habit-check ${h.done ? 'done' : ''}" onclick="toggleHabit(${i}, event)" aria-label="Check in">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="3"><path d="M5 13l4 4L19 7" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          </button>
+        </div>
+      `).join('');
+    }
+
+    function toggleHabit(i, ev) {
+      state.habits[i].done = !state.habits[i].done;
+      save();
+      renderHabits();
+      if (state.habits[i].done) burst(ev);
+    }
+
+    function buildIconPicker() {
+      const el = document.getElementById('iconPicker');
+      el.innerHTML = HABIT_ICONS.map(ic => `
+        <button type="button" class="icon-circle border-2 ${ic.id === selectedIcon ? 'border-lavender bg-lavender/20' : 'border-transparent bg-white'}" data-icon="${ic.id}" onclick="pickIcon('${ic.id}')" style="width:48px;height:48px">
+          ${iconSvg(ic.id, 20)}
+        </button>
+      `).join('');
+    }
+
+    function pickIcon(id) {
+      selectedIcon = id;
+      buildIconPicker();
+    }
+
+    function openHabitModal() {
+      document.getElementById('habitName').value = '';
+      selectedIcon = 'pages';
+      buildIconPicker();
+      openSheet('habitSheet');
+    }
+
+    function addHabit() {
+      const name = document.getElementById('habitName').value.trim();
+      if (!name) {
+        document.getElementById('habitName').focus();
+        return;
+      }
+      state.habits.push({ id: 'h' + Date.now(), name, icon: selectedIcon, done: false });
+      save();
+      renderHabits();
+      closeSheets();
+    }
+
+    // ========== INSIGHTS ==========
+    function renderInsights() {
+      const week = state.focusWeek;
+      const max = Math.max(...week, 1);
+      const totalMins = week.reduce((a, b) => a + b, 0);
+      const hours = (totalMins / 60).toFixed(1);
+      document.getElementById('focusTotalLabel').textContent = `${hours}h this week`;
+
+      const today = (new Date().getDay() + 6) % 7;
+      document.getElementById('focusChart').innerHTML = week.map((v, i) => {
+        const h = Math.max(4, Math.round((v / max) * 100));
+        return `<div class="bar-col"><div class="bar ${i === today ? 'today' : ''}" style="height:${h}%"></div></div>`;
+      }).join('');
+
+      // Energy line
+      const ew = state.energyWeek;
+      const pts = ew.map((v, i) => {
+        const x = (i / (ew.length - 1)) * 300;
+        const y = 70 - (v / 100) * 60;
+        return [x, y];
+      });
+      const line = pts.map((p, i) => (i === 0 ? 'M' : 'L') + p[0].toFixed(1) + ',' + p[1].toFixed(1)).join(' ');
+      const area = line + ` L300,80 L0,80 Z`;
+      document.getElementById('energyPath').setAttribute('d', line);
+      document.getElementById('energyArea').setAttribute('d', area);
+
+      // Habit consistency
+      const habEl = document.getElementById('habitConsistency');
+      if (!state.habits.length) {
+        habEl.innerHTML = '<p class="text-sm text-slate-400">Add habits to see consistency.</p>';
+      } else {
+        habEl.innerHTML = state.habits.map(h => {
+          // Simulated consistency based on done + id hash
+          const base = h.done ? 70 + (h.id.charCodeAt(h.id.length - 1) % 25) : 40 + (h.id.charCodeAt(1) % 30);
+          return `
+            <div>
+              <div class="flex justify-between mb-1.5">
+                <span class="text-sm text-ink">${escapeHtml(h.name)}</span>
+                <span class="text-xs font-medium text-slate-400">${base}%</span>
+              </div>
+              <div class="h-2 rounded-full bg-black/[0.05] overflow-hidden">
+                <div class="h-full rounded-full transition-all duration-700" style="width:${base}%; background:linear-gradient(90deg,#9CA88F,#A5B4FC)"></div>
+              </div>
+            </div>
+          `;
+        }).join('');
+      }
+
+      // Stats
+      document.getElementById('statSessions').textContent = state.sessions.length;
+      document.getElementById('statMinutes').textContent = state.sessions.reduce((a, s) => a + s.mins, 0) || totalMins;
+      const habDone = state.habits.filter(h => h.done).length;
+      const habPct = state.habits.length ? Math.round((habDone / state.habits.length) * 100) : 0;
+      document.getElementById('statHabits').textContent = habPct + '%';
+      document.getElementById('statEnergy').textContent = state.energy;
+
+      // Insight text
+      let insight = 'You protected your mornings well this week. Keep that gentle pace.';
+      if (totalMins >= 200) insight = 'Strong focus volume this week. Remember rest is part of the work.';
+      else if (totalMins < 60) insight = 'A quiet week so far. One short Gentle Focus can restart the rhythm.';
+      if (habPct >= 80) insight = 'Habit check-ins look consistent. That quiet reliability compounds.';
+      if (state.energy < 45) insight = 'Energy is asking for care. Consider a walk or a shorter session today.';
+      document.getElementById('insightText').textContent = insight;
+    }
+
+    // ========== SETTINGS ==========
+    function openSettings() {
+      document.getElementById('settingsName').value = state.name;
+      document.getElementById('energySlider').value = state.energy;
+      document.getElementById('energySliderVal').textContent = state.energy;
+      openSheet('settingsSheet');
+    }
+
+    function saveSettings() {
+      state.name = (document.getElementById('settingsName').value || 'Friend').trim();
+      state.energy = +document.getElementById('energySlider').value;
+      const day = (new Date().getDay() + 6) % 7;
+      state.energyWeek[day] = state.energy;
+      save();
+      updateGreeting();
+      updateEnergyUI();
+      closeSheets();
+    }
+
+    function resetData() {
+      if (!confirm('Reset all Flowstate data? This cannot be undone.')) return;
+      localStorage.removeItem(STORAGE_KEY);
+      state = loadState();
+      state.onboarded = true;
+      state.name = 'Aisha';
+      save();
+      updateGreeting();
+      updateEnergyUI();
+      renderPriorities();
+      renderHabits();
+      renderSessionHistory();
+      renderInsights();
+      closeSheets();
+    }
+
+    // ========== SHEETS ==========
+    function openSheet(id) {
+      document.getElementById('sheetOverlay').classList.add('open');
+      document.getElementById(id).classList.add('open');
+    }
+
+    function closeSheets() {
+      document.getElementById('sheetOverlay').classList.remove('open');
+      document.querySelectorAll('.sheet').forEach(s => s.classList.remove('open'));
+    }
+
+    // ========== PARTICLES ==========
+    function burst(ev) {
+      const x = ev?.clientX ?? window.innerWidth / 2;
+      const y = ev?.clientY ?? window.innerHeight / 2;
+      const colors = ['#A5B4FC', '#9CA88F', '#c7d2fe', '#d4e0c4', '#1A2332'];
+      for (let i = 0; i < 10; i++) {
+        const p = document.createElement('div');
+        p.className = 'particle';
+        const angle = (Math.PI * 2 * i) / 10;
+        const dist = 28 + Math.random() * 24;
+        p.style.left = x + 'px';
+        p.style.top = y + 'px';
+        p.style.background = colors[i % colors.length];
+        p.style.setProperty('--tx', Math.cos(angle) * dist + 'px');
+        p.style.setProperty('--ty', Math.sin(angle) * dist + 'px');
+        document.body.appendChild(p);
+        setTimeout(() => p.remove(), 650);
+      }
+    }
+
+    function escapeHtml(str) {
+      return String(str).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+    }
+
+    // Keyboard: Escape closes sheets
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') closeSheets();
+    });
+
+    init();
+  </script>
+</body>
+</html>
